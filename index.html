@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Пульт продюсера</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+    <style>
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; background-color: #f8fafc; }
+        .prompt-card:hover { transform: translateY(-2px); box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1); }
+        .prompt-card { transition: all 0.2s ease-in-out; cursor: pointer; }
+    </style>
+</head>
+<body x-data="app()" x-init="init()" class="text-slate-800 h-screen flex flex-col">
+
+    <!-- Экран входа -->
+    <div x-show="!isAuthorized" class="flex-grow flex items-center justify-center p-4">
+        <div class="bg-white p-8 rounded-2xl shadow-xl max-w-md w-full text-center">
+            <h1 class="text-3xl font-bold mb-2">Пульт продюсера</h1>
+            <p class="text-slate-500 mb-8">Введите промокод для доступа к инструментам</p>
+            <input type="text" x-model="promocode" placeholder="PULT-2025-XXXX" class="w-full px-4 py-3 border border-slate-300 rounded-lg mb-4 text-center text-lg uppercase tracking-wider focus:outline-none focus:ring-2 focus:ring-blue-500">
+            <button @click="login()" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-3 rounded-lg transition-colors">Войти</button>
+            <p x-show="errorMsg" x-text="errorMsg" class="text-red-500 mt-4 text-sm"></p>
+            <div class="mt-8 pt-6 border-t border-slate-100">
+                <p class="text-sm text-slate-500">Нет доступа? <a href="#" class="text-blue-600 hover:underline">Купить за 1 490 ₽</a></p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Основной интерфейс -->
+    <div x-show="isAuthorized" class="flex-grow flex flex-col h-full">
+        <!-- Шапка -->
+        <header class="bg-white border-b border-slate-200 px-6 py-4 flex justify-between items-center shrink-0">
+            <div class="flex items-center gap-3">
+                <div class="w-8 h-8 bg-blue-600 rounded-lg flex items-center justify-center text-white font-bold">П</div>
+                <h1 class="text-xl font-bold tracking-tight">Пульт продюсера <span class="text-xs font-normal text-slate-400 bg-slate-100 px-2 py-1 rounded ml-2">v0.5</span></h1>
+            </div>
+            <button @click="logout()" class="text-sm text-slate-500 hover:text-slate-800">Выйти</button>
+        </header>
+
+        <!-- Дашборд -->
+        <main x-show="!activePrompt" class="p-6 max-w-6xl mx-auto w-full">
+            <div class="mb-6">
+                <input type="text" x-model="search" placeholder="Поиск по инструментам..." class="w-full max-w-md px-4 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                <template x-for="p in filteredPrompts" :key="p.id">
+                    <div @click="selectPrompt(p)" class="prompt-card bg-white p-5 rounded-xl border border-slate-200 shadow-sm flex flex-col h-full">
+                        <div class="text-2xl mb-3" x-text="p.icon"></div>
+                        <h3 class="font-bold text-lg mb-2" x-text="p.title"></h3>
+                        <p class="text-sm text-slate-500 flex-grow" x-text="p.desc"></p>
+                    </div>
+                </template>
+            </div>
+        </main>
+
+        <!-- Рабочий экран -->
+        <main x-show="activePrompt" class="p-6 max-w-4xl mx-auto w-full flex flex-col h-full">
+            <button @click="activePrompt = null; result = ''; inputText = ''" class="text-sm text-slate-500 hover:text-slate-800 mb-4 flex items-center gap-2 self-start">
+                ← Назад в пульт
+            </button>
+            
+            <div class="bg-white rounded-xl border border-slate-200 shadow-sm flex flex-col flex-grow overflow-hidden">
+                <div class="p-4 border-b border-slate-100 bg-slate-50 flex justify-between items-center">
+                    <h2 class="font-bold text-lg" x-text="activePrompt.title"></h2>
+                    <button @click="activePrompt = null; result = ''" class="text-slate-400 hover:text-red-500">✕</button>
+                </div>
+                
+                <div class="p-6 flex-grow flex flex-col gap-4 overflow-y-auto">
+                    <div>
+                        <label class="block text-sm font-medium text-slate-700 mb-2">Вставь текст (бриф, смету, питч и т.д.):</label>
+                        <textarea x-model="inputText" rows="6" class="w-full px-4 py-3 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 font-mono text-sm" placeholder="Вставьте текст здесь..."></textarea>
+                    </div>
+                    
+                    <button @click="runPrompt()" :disabled="isLoading || !inputText.trim()" class="bg-slate-900 hover:bg-black disabled:bg-slate-300 text-white font-semibold py-3 px-6 rounded-lg transition-colors flex items-center justify-center gap-2 self-start">
+                        <span x-show="isLoading" class="animate-spin inline-block w-4 h-4 border-2 border-white border-t-transparent rounded-full"></span>
+                        <span x-text="isLoading ? 'Анализирую...' : 'Выполнить'"></span>
+                    </button>
+
+                    <!-- Результат -->
+                    <div x-show="result" class="mt-4 pt-4 border-t border-slate-200">
+                        <div class="flex justify-between items-center mb-2">
+                            <h3 class="font-bold text-slate-800">Результат:</h3>
+                            <button @click="copyResult()" class="text-sm text-blue-600 hover:underline">Копировать</button>
+                        </div>
+                        <div class="bg-slate-50 p-4 rounded-lg whitespace-pre-wrap font-mono text-sm text-slate-700 border border-slate-200" x-text="result"></div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        // Твоя ссылка на Cloudflare Worker уже вставлена сюда!
+        const WORKER_URL = "https://pult-worker.tolkone52.workers.dev"; 
+        
+        const PREAMBLE = `Ты — рабочий инструмент продюсера, не консультант и не генератор идей.\nПравила:\n- Не хвали, не подбадривай, не пиши вводных фраз.\n- Каждый пункт — со ссылкой на фрагмент моего текста или с пометкой [гипотеза].\n- Если данных не хватает — не выдумывай, а вынеси в блок «Чего не хватает».\n- Пиши коротко: пункт = 1–2 строки. Без прилагательных-усилителей.\n- В конце — блок «Слабые места этого ответа»: что ты сам считаешь водой.\n\n`;
+
+        function app() {
+            return {
+                isAuthorized: false,
+                promocode: '',
+                errorMsg: '',
+                search: '',
+                activePrompt: null,
+                inputText: '',
+                result: '',
+                isLoading: false,
+                
+                prompts: [
+                    { id: 1, icon: '📋', title: 'Паспорт проекта', desc: 'Превращает бриф в структурированный паспорт с рисками.', text: 'Задача: преврати бриф в паспорт проекта.\nФормат:\n1. СУТЬ В 3 СТРОКАХ\n2. СКРЫТЫЙ ЗАПРОС\n3. ЧЕГО НЕ ХВАТАЕТ (5 вопросов)\n4. ТРИ УГЛА ПИТЧА\n5. ТОП-3 РИСКА' },
+                    { id: 2, icon: '💸', title: 'Смета и маржа', desc: 'Ищет, где смета выходит за бюджет или теряет маржу.', text: 'Задача: найди в смете места, где проект выходит за бюджет или теряет маржу.\nФормат по каждому пункту: позиция → чем грозит → что сделать.' },
+                    { id: 3, icon: '🛡️', title: '10 возражений клиента', desc: 'Речет на питч: находит слабые места и готовит ответы.', text: 'Задача: сыграй роль клиента, который платит свои деньги.\n1. Задай 10 самых неудобных вопросов по питчу.\n2. На каждый — короткий ответ.' },
+                    { id: 4, icon: '📝', title: 'ТЗ подрядчику', desc: 'Собирает четкое ТЗ из брифа, чтобы избежать двояких трактовок.', text: 'Задача: собери ТЗ подрядчику из брифа.\nФормат: цель → объём работ → результат → сроки → ограничения → что НЕ входит.' }
+                ],
+
+                init() {
+                    if(localStorage.getItem('pult_auth') === 'true') {
+                        this.isAuthorized = true;
+                    }
+                },
+
+                login() {
+                    const validCodes = ['PULT-2025-A1B2', 'PULT-2025-C3D4', 'PULT-2025-E5F6', 'PULT-2025-G7H8', 'PULT-2025-I9J0'];
+                    if (validCodes.includes(this.promocode.toUpperCase().trim())) {
+                        this.isAuthorized = true;
+                        localStorage.setItem('pult_auth', 'true');
+                        this.errorMsg = '';
+                    } else {
+                        this.errorMsg = 'Неверный промокод. Проверьте написание.';
+                    }
+                },
+
+                logout() {
+                    this.isAuthorized = false;
+                    localStorage.removeItem('pult_auth');
+                    this.activePrompt = null;
+                    this.result = '';
+                },
+
+                get filteredPrompts() {
+                    if (!this.search) return this.prompts;
+                    return this.prompts.filter(p => p.title.toLowerCase().includes(this.search.toLowerCase()) || p.desc.toLowerCase().includes(this.search.toLowerCase()));
+                },
+
+                selectPrompt(p) {
+                    this.activePrompt = p;
+                    this.inputText = '';
+                    this.result = '';
+                },
+
+                async runPrompt() {
+                    this.isLoading = true;
+                    this.result = '';
+                    
+                    const fullPrompt = PREAMBLE + this.activePrompt.text + '\n\nТекст:\n' + this.inputText;
+
+                    try {
+                        const response = await fetch(WORKER_URL, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ prompt: fullPrompt })
+                        });
+                        
+                        const data = await response.json();
+                        if(data.error) throw new Error(data.error);
+                        
+                        this.result = data.reply;
+                    } catch (e) {
+                        this.result = "Ошибка: " + e.message;
+                    } finally {
+                        this.isLoading = false;
+                    }
+                },
+
+                copyResult() {
+                    navigator.clipboard.writeText(this.result);
+                    alert('Результат скопирован!');
+                }
+            }
+        }
+    </script>
+</body>
+</html>

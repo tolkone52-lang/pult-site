@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="ru">
 <head>
@@ -30,7 +31,6 @@
 
     <!-- Основной интерфейс -->
     <div x-show="isAuthorized" class="flex-grow flex flex-col h-full">
-        <!-- Шапка -->
         <header class="bg-white border-b border-slate-200 px-6 py-4 flex justify-between items-center shrink-0">
             <div class="flex items-center gap-3">
                 <div class="w-8 h-8 bg-blue-600 rounded-lg flex items-center justify-center text-white font-bold">П</div>
@@ -39,7 +39,6 @@
             <button @click="logout()" class="text-sm text-slate-500 hover:text-slate-800">Выйти</button>
         </header>
 
-        <!-- Дашборд -->
         <main x-show="!activePrompt" class="p-6 max-w-6xl mx-auto w-full">
             <div class="mb-6">
                 <input type="text" x-model="search" placeholder="Поиск по инструментам..." class="w-full max-w-md px-4 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
@@ -55,7 +54,6 @@
             </div>
         </main>
 
-        <!-- Рабочий экран -->
         <main x-show="activePrompt" class="p-6 max-w-4xl mx-auto w-full flex flex-col h-full">
             <button @click="activePrompt = null; result = ''; inputText = ''" class="text-sm text-slate-500 hover:text-slate-800 mb-4 flex items-center gap-2 self-start">
                 ← Назад в пульт
@@ -78,7 +76,6 @@
                         <span x-text="isLoading ? 'Анализирую...' : 'Выполнить'"></span>
                     </button>
 
-                    <!-- Результат -->
                     <div x-show="result" class="mt-4 pt-4 border-t border-slate-200">
                         <div class="flex justify-between items-center mb-2">
                             <h3 class="font-bold text-slate-800">Результат:</h3>
@@ -92,8 +89,16 @@
     </div>
 
     <script>
-        // Ссылка изменена на наш новый эндпоинт Vercel
-        const WORKER_URL = "/api/chat"; 
+        // ==================================================================
+        // 👇👇👇 ВСТАВЬ СВОИ КЛЮЧИ ИЗ БЛОКНОТА СЮДА (между кавычек) 👇👇👇
+        // ==================================================================
+        
+        const CLIENT_ID = "01a22d1b-ae93-7cd2-ad32-3e2c29975214";
+        const CLIENT_SECRET = "MDFhMjJkMWItYWU5My03Y2QyLWFkMzItM2UyYzI5OTc1MjE0OjAxMThmYjNkLTliZDEtNGY2MS04OGY1LThjNTcwYTAyYWY0Mw==";
+
+        // ==================================================================
+        // 👆👆👆 НИЖЕ НИЧЕГО МЕНЯТЬ НЕ НУЖНО 👆👆👆
+        // ==================================================================
         
         const PREAMBLE = `Ты — рабочий инструмент продюсера, не консультант и не генератор идей.\nПравила:\n- Не хвали, не подбадривай, не пиши вводных фраз.\n- Каждый пункт — со ссылкой на фрагмент моего текста или с пометкой [гипотеза].\n- Если данных не хватает — не выдумывай, а вынеси в блок «Чего не хватает».\n- Пиши коротко: пункт = 1–2 строки. Без прилагательных-усилителей.\n- В конце — блок «Слабые места этого ответа»: что ты сам считаешь водой.\n\n`;
 
@@ -157,16 +162,40 @@
                     const fullPrompt = PREAMBLE + this.activePrompt.text + '\n\nТекст:\n' + this.inputText;
 
                     try {
-                        const response = await fetch(WORKER_URL, {
-                            method: 'POST',
-                            headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({ prompt: fullPrompt })
+                        // 1. Получаем токен напрямую из браузера
+                        const authString = btoa(`${CLIENT_ID}:${CLIENT_SECRET}`);
+                        const tokenResponse = await fetch("https://ngw.devices.sberbank.ru:9443/api/v2/oauth", {
+                            method: "POST",
+                            headers: {
+                                "Content-Type": "application/x-www-form-urlencoded",
+                                "Accept": "application/json",
+                                "RqUID": crypto.randomUUID(),
+                                "Authorization": `Basic ${authString}`
+                            },
+                            body: "scope=GIGACHAT_API_PERS"
                         });
                         
-                        const data = await response.json();
-                        if(data.error) throw new Error(data.error);
-                        
-                        this.result = data.reply;
+                        const tokenData = await tokenResponse.json();
+                        if (!tokenData.access_token) throw new Error("Не удалось получить токен GigaChat. Проверь ключи.");
+
+                        // 2. Отправляем запрос в GigaChat
+                        const chatResponse = await fetch("https://gigachat.devices.sberbank.ru/api/v1/chat/completions", {
+                            method: "POST",
+                            headers: {
+                                "Content-Type": "application/json",
+                                "Accept": "application/json",
+                                "Authorization": `Bearer ${tokenData.access_token}`
+                            },
+                            body: JSON.stringify({
+                                model: "GigaChat",
+                                messages: [{ role: "user", content: fullPrompt }],
+                                temperature: 0.7
+                            })
+                        });
+
+                        const chatData = await chatResponse.json();
+                        this.result = chatData.choices[0].message.content;
+
                     } catch (e) {
                         this.result = "Ошибка: " + e.message;
                     } finally {

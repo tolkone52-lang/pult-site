@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="ru">
 <head>
@@ -19,7 +18,7 @@
     <div x-show="!isAuthorized" class="flex-grow flex items-center justify-center p-4">
         <div class="bg-white p-8 rounded-2xl shadow-xl max-w-md w-full text-center">
             <h1 class="text-3xl font-bold mb-2">Пульт продюсера</h1>
-            <p class="text-slate-500 mb-8">Введите промокод для доступа к инструментам</p>
+            <p class="text-slate-500 mb-8">Введите промокод для доступа</p>
             <input type="text" x-model="promocode" placeholder="PULT-2025-XXXX" class="w-full px-4 py-3 border border-slate-300 rounded-lg mb-4 text-center text-lg uppercase tracking-wider focus:outline-none focus:ring-2 focus:ring-blue-500">
             <button @click="login()" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-3 rounded-lg transition-colors">Войти</button>
             <p x-show="errorMsg" x-text="errorMsg" class="text-red-500 mt-4 text-sm"></p>
@@ -31,14 +30,16 @@
 
     <!-- Основной интерфейс -->
     <div x-show="isAuthorized" class="flex-grow flex flex-col h-full">
+        <!-- Шапка -->
         <header class="bg-white border-b border-slate-200 px-6 py-4 flex justify-between items-center shrink-0">
             <div class="flex items-center gap-3">
                 <div class="w-8 h-8 bg-blue-600 rounded-lg flex items-center justify-center text-white font-bold">П</div>
-                <h1 class="text-xl font-bold tracking-tight">Пульт продюсера <span class="text-xs font-normal text-slate-400 bg-slate-100 px-2 py-1 rounded ml-2">v0.5</span></h1>
+                <h1 class="text-xl font-bold tracking-tight">Пульт продюсера <span class="text-xs font-normal text-slate-400 bg-slate-100 px-2 py-1 rounded ml-2">v1.0</span></h1>
             </div>
             <button @click="logout()" class="text-sm text-slate-500 hover:text-slate-800">Выйти</button>
         </header>
 
+        <!-- Дашборд -->
         <main x-show="!activePrompt" class="p-6 max-w-6xl mx-auto w-full">
             <div class="mb-6">
                 <input type="text" x-model="search" placeholder="Поиск по инструментам..." class="w-full max-w-md px-4 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
@@ -54,6 +55,7 @@
             </div>
         </main>
 
+        <!-- Рабочий экран -->
         <main x-show="activePrompt" class="p-6 max-w-4xl mx-auto w-full flex flex-col h-full">
             <button @click="activePrompt = null; result = ''; inputText = ''" class="text-sm text-slate-500 hover:text-slate-800 mb-4 flex items-center gap-2 self-start">
                 ← Назад в пульт
@@ -62,25 +64,23 @@
             <div class="bg-white rounded-xl border border-slate-200 shadow-sm flex flex-col flex-grow overflow-hidden">
                 <div class="p-4 border-b border-slate-100 bg-slate-50 flex justify-between items-center">
                     <h2 class="font-bold text-lg" x-text="activePrompt.title"></h2>
-                    <button @click="activePrompt = null; result = ''" class="text-slate-400 hover:text-red-500">✕</button>
                 </div>
                 
                 <div class="p-6 flex-grow flex flex-col gap-4 overflow-y-auto">
                     <div>
-                        <label class="block text-sm font-medium text-slate-700 mb-2">Вставь текст (бриф, смету, питч и т.д.):</label>
-                        <textarea x-model="inputText" rows="6" class="w-full px-4 py-3 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 font-mono text-sm" placeholder="Вставьте текст здесь..."></textarea>
+                        <label class="block text-sm font-medium text-slate-700 mb-2">Вставь свой текст (бриф, смету, питч и т.д.):</label>
+                        <textarea x-model="inputText" rows="5" class="w-full px-4 py-3 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 font-mono text-sm" placeholder="Вставьте текст здесь..."></textarea>
                     </div>
                     
-                    <button @click="runPrompt()" :disabled="isLoading || !inputText.trim()" class="bg-slate-900 hover:bg-black disabled:bg-slate-300 text-white font-semibold py-3 px-6 rounded-lg transition-colors flex items-center justify-center gap-2 self-start">
-                        <span x-show="isLoading" class="animate-spin inline-block w-4 h-4 border-2 border-white border-t-transparent rounded-full"></span>
-                        <span x-text="isLoading ? 'Анализирую...' : 'Выполнить'"></span>
+                    <button @click="generateAndCopy()" :disabled="!inputText.trim()" class="bg-slate-900 hover:bg-black disabled:bg-slate-300 text-white font-semibold py-3 px-6 rounded-lg transition-colors flex items-center justify-center gap-2 self-start">
+                        <span>📋 Сгенерировать и скопировать промпт</span>
                     </button>
 
                     <div x-show="result" class="mt-4 pt-4 border-t border-slate-200">
-                        <div class="flex justify-between items-center mb-2">
-                            <h3 class="font-bold text-slate-800">Результат:</h3>
-                            <button @click="copyResult()" class="text-sm text-blue-600 hover:underline">Копировать</button>
+                        <div class="bg-green-50 text-green-800 p-3 rounded-lg text-sm mb-4 font-medium">
+                            Промпт скопирован! Теперь просто вставьте его в любой ИИ (ChatGPT, GigaChat, DeepSeek).
                         </div>
+                        <h3 class="font-bold text-slate-800 mb-2">Ваш готовый запрос:</h3>
                         <div class="bg-slate-50 p-4 rounded-lg whitespace-pre-wrap font-mono text-sm text-slate-700 border border-slate-200" x-text="result"></div>
                     </div>
                 </div>
@@ -89,17 +89,6 @@
     </div>
 
     <script>
-        // ==================================================================
-        // 👇👇👇 ВСТАВЬ СВОИ КЛЮЧИ ИЗ БЛОКНОТА СЮДА (между кавычек) 👇👇👇
-        // ==================================================================
-        
-        const CLIENT_ID = "01a22d1b-ae93-7cd2-ad32-3e2c29975214";
-        const CLIENT_SECRET = "MDFhMjJkMWItYWU5My03Y2QyLWFkMzItM2UyYzI5OTc1MjE0OjAxMThmYjNkLTliZDEtNGY2MS04OGY1LThjNTcwYTAyYWY0Mw==";
-
-        // ==================================================================
-        // 👆👆👆 НИЖЕ НИЧЕГО МЕНЯТЬ НЕ НУЖНО 👆👆👆
-        // ==================================================================
-        
         const PREAMBLE = `Ты — рабочий инструмент продюсера, не консультант и не генератор идей.\nПравила:\n- Не хвали, не подбадривай, не пиши вводных фраз.\n- Каждый пункт — со ссылкой на фрагмент моего текста или с пометкой [гипотеза].\n- Если данных не хватает — не выдумывай, а вынеси в блок «Чего не хватает».\n- Пиши коротко: пункт = 1–2 строки. Без прилагательных-усилителей.\n- В конце — блок «Слабые места этого ответа»: что ты сам считаешь водой.\n\n`;
 
         function app() {
@@ -111,7 +100,6 @@
                 activePrompt: null,
                 inputText: '',
                 result: '',
-                isLoading: false,
                 
                 prompts: [
                     { id: 1, icon: '📋', title: 'Паспорт проекта', desc: 'Превращает бриф в структурированный паспорт с рисками.', text: 'Задача: преврати бриф в паспорт проекта.\nФормат:\n1. СУТЬ В 3 СТРОКАХ\n2. СКРЫТЫЙ ЗАПРОС\n3. ЧЕГО НЕ ХВАТАЕТ (5 вопросов)\n4. ТРИ УГЛА ПИТЧА\n5. ТОП-3 РИСКА' },
@@ -155,57 +143,9 @@
                     this.result = '';
                 },
 
-                async runPrompt() {
-                    this.isLoading = true;
-                    this.result = '';
-                    
-                    const fullPrompt = PREAMBLE + this.activePrompt.text + '\n\nТекст:\n' + this.inputText;
-
-                    try {
-                        // 1. Получаем токен напрямую из браузера
-                        const authString = btoa(`${CLIENT_ID}:${CLIENT_SECRET}`);
-                        const tokenResponse = await fetch("https://ngw.devices.sberbank.ru:9443/api/v2/oauth", {
-                            method: "POST",
-                            headers: {
-                                "Content-Type": "application/x-www-form-urlencoded",
-                                "Accept": "application/json",
-                                "RqUID": crypto.randomUUID(),
-                                "Authorization": `Basic ${authString}`
-                            },
-                            body: "scope=GIGACHAT_API_PERS"
-                        });
-                        
-                        const tokenData = await tokenResponse.json();
-                        if (!tokenData.access_token) throw new Error("Не удалось получить токен GigaChat. Проверь ключи.");
-
-                        // 2. Отправляем запрос в GigaChat
-                        const chatResponse = await fetch("https://gigachat.devices.sberbank.ru/api/v1/chat/completions", {
-                            method: "POST",
-                            headers: {
-                                "Content-Type": "application/json",
-                                "Accept": "application/json",
-                                "Authorization": `Bearer ${tokenData.access_token}`
-                            },
-                            body: JSON.stringify({
-                                model: "GigaChat",
-                                messages: [{ role: "user", content: fullPrompt }],
-                                temperature: 0.7
-                            })
-                        });
-
-                        const chatData = await chatResponse.json();
-                        this.result = chatData.choices[0].message.content;
-
-                    } catch (e) {
-                        this.result = "Ошибка: " + e.message;
-                    } finally {
-                        this.isLoading = false;
-                    }
-                },
-
-                copyResult() {
+                generateAndCopy() {
+                    this.result = PREAMBLE + this.activePrompt.text + '\n\nТекст:\n' + this.inputText;
                     navigator.clipboard.writeText(this.result);
-                    alert('Результат скопирован!');
                 }
             }
         }

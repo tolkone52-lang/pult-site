@@ -57,7 +57,7 @@
 
         <!-- Рабочий экран -->
         <main x-show="activePrompt" class="p-6 max-w-4xl mx-auto w-full flex flex-col h-full">
-            <button @click="activePrompt = null; result = ''; inputText = ''" class="text-sm text-slate-500 hover:text-slate-800 mb-4 flex items-center gap-2 self-start">
+            <button @click="activePrompt = null; result = ''; inputText = ''; isCopied = false" class="text-sm text-slate-500 hover:text-slate-800 mb-4 flex items-center gap-2 self-start">
                 ← Назад в пульт
             </button>
             
@@ -72,14 +72,13 @@
                         <textarea x-model="inputText" rows="5" class="w-full px-4 py-3 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 font-mono text-sm" placeholder="Вставьте текст здесь..."></textarea>
                     </div>
                     
-                    <button @click="generateAndCopy()" :disabled="!inputText.trim()" class="bg-slate-900 hover:bg-black disabled:bg-slate-300 text-white font-semibold py-3 px-6 rounded-lg transition-colors flex items-center justify-center gap-2 self-start">
-                        <span>📋 Сгенерировать и скопировать промпт</span>
+                    <button @click="generateAndCopy()" :disabled="!inputText.trim()" class="bg-slate-900 hover:bg-black disabled:bg-slate-300 text-white font-semibold py-3 px-6 rounded-lg transition-colors flex items-center justify-center gap-2 self-start min-w-[280px]">
+                        <span x-show="!isCopied">📋 Сгенерировать и скопировать промпт</span>
+                        <span x-show="isCopied" class="text-green-400">✅ Скопировано!</span>
                     </button>
 
-                    <div x-show="result" class="mt-4 pt-4 border-t border-slate-200">
-                        <div class="bg-green-50 text-green-800 p-3 rounded-lg text-sm mb-4 font-medium">
-                            Промпт скопирован! Теперь просто вставьте его в любой ИИ (ChatGPT, GigaChat, DeepSeek).
-                        </div>
+                    <!-- x-ref нужен для автоматической прокрутки к этому блоку -->
+                    <div x-show="result" x-ref="resultBlock" class="mt-4 pt-4 border-t border-slate-200">
                         <h3 class="font-bold text-slate-800 mb-2">Ваш готовый запрос:</h3>
                         <div class="bg-slate-50 p-4 rounded-lg whitespace-pre-wrap font-mono text-sm text-slate-700 border border-slate-200" x-text="result"></div>
                     </div>
@@ -100,6 +99,7 @@
                 activePrompt: null,
                 inputText: '',
                 result: '',
+                isCopied: false,
                 
                 prompts: [
                     { id: 1, icon: '📋', title: 'Паспорт проекта', desc: 'Превращает бриф в структурированный паспорт с рисками.', text: 'Задача: преврати бриф в паспорт проекта.\nФормат:\n1. СУТЬ В 3 СТРОКАХ\n2. СКРЫТЫЙ ЗАПРОС\n3. ЧЕГО НЕ ХВАТАЕТ (5 вопросов)\n4. ТРИ УГЛА ПИТЧА\n5. ТОП-3 РИСКА' },
@@ -141,11 +141,21 @@
                     this.activePrompt = p;
                     this.inputText = '';
                     this.result = '';
+                    this.isCopied = false;
                 },
 
                 generateAndCopy() {
                     this.result = PREAMBLE + this.activePrompt.text + '\n\nТекст:\n' + this.inputText;
                     navigator.clipboard.writeText(this.result);
+                    
+                    // Меняем кнопку на "Скопировано"
+                    this.isCopied = true;
+                    setTimeout(() => { this.isCopied = false; }, 3000);
+
+                    // Автоматически плавно прокручиваем к результату
+                    this.$nextTick(() => {
+                        this.$refs.resultBlock.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    });
                 }
             }
         }

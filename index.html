@@ -148,12 +148,20 @@
 
                 login() {
                     const validCodes = [
-    'PULT-2025-A1B2', 'PULT-2025-C3D4', 'PULT-2025-E5F6', 'PULT-2025-G7H8', 'PULT-2025-I9J0',
-    'PULT-2025-K9L8', 'PULT-2025-M7N6', 'PULT-2025-O5P4', 'PULT-2025-Q3R2', 'PULT-2025-S1T0',
-    'PULT-2025-U9V8', 'PULT-2025-W7X6', 'PULT-2025-Y5Z4', 'PULT-2025-B3C2', 'PULT-2025-D1E0',
-    'PULT-2025-F9G8', 'PULT-2025-H7I6', 'PULT-2025-J5K4', 'PULT-2025-L3M2', 'PULT-2025-N1O0',
-    'PULT-2025-P9Q8', 'PULT-2025-R7S6', 'PULT-2025-T5U4', 'PULT-2025-V3W2', 'PULT-2025-X1Y0'
-];
+                        'PULT-2025-A1B2', 'PULT-2025-C3D4', 'PULT-2025-E5F6', 'PULT-2025-G7H8', 'PULT-2025-I9J0',
+                        'PULT-2025-K9L8', 'PULT-2025-M7N6', 'PULT-2025-O5P4', 'PULT-2025-Q3R2', 'PULT-2025-S1T0',
+                        'PULT-2025-U9V8', 'PULT-2025-W7X6', 'PULT-2025-Y5Z4', 'PULT-2025-B3C2', 'PULT-2025-D1E0',
+                        'PULT-2025-F9G8', 'PULT-2025-H7I6', 'PULT-2025-J5K4', 'PULT-2025-L3M2', 'PULT-2025-N1O0',
+                        'PULT-2025-P9Q8', 'PULT-2025-R7S6', 'PULT-2025-T5U4', 'PULT-2025-V3W2', 'PULT-2025-X1Y0'
+                    ];
+                    if (validCodes.includes(this.promocode.toUpperCase().trim())) {
+                        this.isAuthorized = true;
+                        localStorage.setItem('pult_auth', 'true');
+                        this.errorMsg = '';
+                    } else {
+                        this.errorMsg = 'Неверный промокод. Проверьте написание.';
+                    }
+                },
 
                 logout() {
                     this.isAuthorized = false;
